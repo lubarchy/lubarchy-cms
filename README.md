@@ -1,5 +1,7 @@
 # Lubarchy CMS
 
+[![CI](https://github.com/lubarchy/lubarchy-cms/actions/workflows/ci.yml/badge.svg)](https://github.com/lubarchy/lubarchy-cms/actions/workflows/ci.yml)
+
 Plugin-first, multi-tenant **Headless CMS** built from scratch with **NestJS + Fastify**, **Next.js 15**, **PostgreSQL + Drizzle ORM**, and **Better Auth**.
 
 ## Architecture
@@ -79,6 +81,7 @@ See [`.env.example`](./.env.example):
 | `DATABASE_URL` | PostgreSQL connection string |
 | `BETTER_AUTH_SECRET` | Secret (32+ chars) for Better Auth sessions & preview tokens |
 | `BETTER_AUTH_URL` | Public URL of `apps/cms` (e.g. `http://localhost:3000`) |
+| `SCHEDULER_SECRET` | Secret required by `POST /api/v1/scheduler/publish-due` (`x-scheduler-secret` or `Bearer`) |
 | `API_PORT` | Port for `apps/api` (default `4000`) |
 | `ADMIN_ORIGIN` | Allowed CORS origin for `apps/cms` |
 | `NEXT_PUBLIC_API_URL` | Base URL used by the Admin Studio browser client |

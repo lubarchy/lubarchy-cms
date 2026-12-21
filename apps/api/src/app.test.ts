@@ -604,6 +604,77 @@ describe("NestJS + Fastify API full Phase 1 & Phase 2 lifecycle", () => {
       });
       expect(expiredCookieRes.statusCode).toBe(401);
 
+      // Creator auto-ownership & user-scoped tenant listing
+      const ownedTenantRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/tenants",
+        headers: { cookie: adminCookie },
+        payload: { slug: "admin-space", name: "Admin Space" },
+      });
+      expect(ownedTenantRes.statusCode).toBe(201);
+
+      const adminTenantsRes = await app.inject({
+        method: "GET",
+        url: "/api/v1/tenants",
+        headers: { cookie: adminCookie },
+      });
+      expect(adminTenantsRes.statusCode).toBe(200);
+      expect(
+        (adminTenantsRes.json().tenants as Array<{ slug: string }>).map((t) => t.slug),
+      ).toEqual(["acme", "admin-space"]);
+
+      const ownedCtRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/tenants/admin-space/content-types",
+        headers: { cookie: adminCookie },
+        payload: {
+          slug: "notes",
+          name: "Notes",
+          kind: "collection",
+          fields: [{ key: "body", label: "Body", type: "text", required: true }],
+        },
+      });
+      expect(ownedCtRes.statusCode).toBe(201);
+
+      // DX endpoints now enforce tenant RBAC
+      const strangerDxRes = await app.inject({
+        method: "GET",
+        url: "/api/v1/tenants/acme/dx/openapi.json",
+        headers: { "x-user-id": "stranger" },
+      });
+      expect(strangerDxRes.statusCode).toBe(403);
+
+      // Scheduler secret enforcement (timing-safe)
+      const prevSchedulerSecret = process.env.SCHEDULER_SECRET;
+      process.env.SCHEDULER_SECRET = "test-scheduler-secret-32-chars!!";
+      try {
+        const missingSecretRes = await app.inject({
+          method: "POST",
+          url: "/api/v1/scheduler/publish-due",
+        });
+        expect(missingSecretRes.statusCode).toBe(401);
+
+        const wrongSecretRes = await app.inject({
+          method: "POST",
+          url: "/api/v1/scheduler/publish-due",
+          headers: { "x-scheduler-secret": "wrong-secret" },
+        });
+        expect(wrongSecretRes.statusCode).toBe(401);
+
+        const okSecretRes = await app.inject({
+          method: "POST",
+          url: "/api/v1/scheduler/publish-due",
+          headers: { "x-scheduler-secret": "test-scheduler-secret-32-chars!!" },
+        });
+        expect(okSecretRes.statusCode).toBe(200);
+      } finally {
+        if (prevSchedulerSecret === undefined) {
+          delete process.env.SCHEDULER_SECRET;
+        } else {
+          process.env.SCHEDULER_SECRET = prevSchedulerSecret;
+        }
+      }
+
       // Disable plugin for acme -> hook no longer auto-fills required seo field
       const disableRes = await app.inject({
         method: "PUT",

@@ -117,6 +117,10 @@ export class CmsService {
     return this.repo.listTenants();
   }
 
+  async listTenantsForUser(userId: string): Promise<TenantRecord[]> {
+    return this.repo.listTenantsForUser(userId);
+  }
+
   async getTenantBySlug(slug: string): Promise<TenantRecord> {
     const tenant = await this.repo.getTenantBySlug(slug);
     if (!tenant) {

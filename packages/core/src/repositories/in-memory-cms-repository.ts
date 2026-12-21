@@ -117,6 +117,13 @@ export class InMemoryCmsRepository implements CmsRepository {
       .map(clone);
   }
 
+  async listTenantsForUser(userId: string): Promise<TenantRecord[]> {
+    return Array.from(this.tenants.values())
+      .filter((tenant) => this.members.has(`${tenant.id}:${userId}`))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map(clone);
+  }
+
   async createContentType(
     tenantId: string,
     input: CreateContentTypeInput,

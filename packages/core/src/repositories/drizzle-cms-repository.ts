@@ -85,6 +85,24 @@ export class DrizzleCmsRepository implements CmsRepository {
     return rows as TenantRecord[];
   }
 
+  async listTenantsForUser(userId: string): Promise<TenantRecord[]> {
+    const rows = await this.db
+      .select({
+        id: tenants.id,
+        slug: tenants.slug,
+        name: tenants.name,
+        defaultLocale: tenants.defaultLocale,
+        locales: tenants.locales,
+        createdAt: tenants.createdAt,
+        updatedAt: tenants.updatedAt,
+      })
+      .from(tenants)
+      .innerJoin(tenantMembers, eq(tenantMembers.tenantId, tenants.id))
+      .where(eq(tenantMembers.userId, userId))
+      .orderBy(asc(tenants.createdAt));
+    return rows as TenantRecord[];
+  }
+
   async createContentType(
     tenantId: string,
     input: CreateContentTypeInput,

@@ -282,6 +282,7 @@ export interface CmsRepository {
   getTenantById(id: string): Promise<TenantRecord | null>;
   getTenantBySlug(slug: string): Promise<TenantRecord | null>;
   listTenants(): Promise<TenantRecord[]>;
+  listTenantsForUser(userId: string): Promise<TenantRecord[]>;
 
   createContentType(tenantId: string, input: CreateContentTypeInput): Promise<ContentTypeRecord>;
   getContentTypeBySlug(tenantId: string, slug: string): Promise<ContentTypeRecord | null>;
