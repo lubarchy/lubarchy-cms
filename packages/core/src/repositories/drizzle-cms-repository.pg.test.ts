@@ -53,7 +53,7 @@ describe.skipIf(!databaseUrl)("DrizzleCmsRepository on Postgres", () => {
     seedSession: async (sess) => {
       await sql`
         insert into "session" (id, token, user_id, expires_at)
-        values (${sess.sessionId}, ${sess.token}, ${sess.userId}, ${sess.expiresAt})`;
+        values (${sess.sessionId}, ${sess.token}, ${sess.userId}, ${sess.expiresAt.toISOString()})`;
     },
   }));
 });
