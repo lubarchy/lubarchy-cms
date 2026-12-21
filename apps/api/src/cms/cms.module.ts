@@ -8,6 +8,7 @@ import {
   InMemoryCmsRepository,
   MediaService,
   RbacService,
+  SessionService,
   WebhookDispatcher,
   createWebhooksPlugin,
   getDb,
@@ -25,6 +26,7 @@ export const DELIVERY_SERVICE = Symbol("DELIVERY_SERVICE");
 export const WEBHOOK_DISPATCHER = Symbol("WEBHOOK_DISPATCHER");
 export const RBAC_SERVICE = Symbol("RBAC_SERVICE");
 export const AUDIT_SERVICE = Symbol("AUDIT_SERVICE");
+export const SESSION_SERVICE = Symbol("SESSION_SERVICE");
 
 function createDefaultRepository(): CmsRepository {
   if (process.env.DATABASE_URL) {
@@ -105,6 +107,11 @@ export class CmsModule implements OnModuleInit {
           useFactory: (repo: CmsRepository) => new AuditService(repo),
           inject: [CMS_REPOSITORY],
         },
+        {
+          provide: SESSION_SERVICE,
+          useFactory: (repo: CmsRepository) => new SessionService(repo),
+          inject: [CMS_REPOSITORY],
+        },
         TenantAuthGuard,
       ],
       exports: [
@@ -116,6 +123,7 @@ export class CmsModule implements OnModuleInit {
         WEBHOOK_DISPATCHER,
         RBAC_SERVICE,
         AUDIT_SERVICE,
+        SESSION_SERVICE,
         TenantAuthGuard,
       ],
     };

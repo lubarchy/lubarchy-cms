@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNotNull, isNull, lte, type SQL } from "drizzle-orm";
 import type { CoreDatabase } from "../db/index.js";
+import { session, user } from "../db/schema/auth.js";
 import { contentEntries, contentEntryVersions, contentTypes } from "../db/schema/content.js";
 import { auditLogs, customRoles } from "../db/schema/governance.js";
 import { mediaAssets, mediaFolders } from "../db/schema/media.js";
@@ -11,6 +12,7 @@ import type { TenantRole } from "../rbac/rbac.js";
 import type {
   ApiKeyRecord,
   AuditLogRecord,
+  AuthSessionRecord,
   CmsRepository,
   ContentEntryRecord,
   ContentEntryVersionRecord,
@@ -763,5 +765,22 @@ export class DrizzleCmsRepository implements CmsRepository {
           : await baseQuery;
 
     return rows as AuditLogRecord[];
+  }
+
+  async getAuthSessionByToken(token: string): Promise<AuthSessionRecord | null> {
+    const [row] = await this.db
+      .select({
+        sessionId: session.id,
+        token: session.token,
+        userId: session.userId,
+        email: user.email,
+        name: user.name,
+        expiresAt: session.expiresAt,
+      })
+      .from(session)
+      .innerJoin(user, eq(session.userId, user.id))
+      .where(eq(session.token, token))
+      .limit(1);
+    return (row as AuthSessionRecord | undefined) ?? null;
   }
 }

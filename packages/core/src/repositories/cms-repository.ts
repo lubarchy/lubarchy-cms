@@ -210,6 +210,15 @@ export interface ListAuditLogsFilter {
   offset?: number;
 }
 
+export interface AuthSessionRecord {
+  sessionId: string;
+  token: string;
+  userId: string;
+  email: string;
+  name: string;
+  expiresAt: Date;
+}
+
 export interface CreateTenantInput {
   slug: string;
   name: string;
@@ -372,4 +381,6 @@ export interface CmsRepository {
 
   createAuditLog(tenantId: string, input: CreateAuditLogInput): Promise<AuditLogRecord>;
   listAuditLogs(tenantId: string, filter?: ListAuditLogsFilter): Promise<AuditLogRecord[]>;
+
+  getAuthSessionByToken(token: string): Promise<AuthSessionRecord | null>;
 }

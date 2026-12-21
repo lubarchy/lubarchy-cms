@@ -5,6 +5,7 @@ import type { TenantRole } from "../rbac/rbac.js";
 import type {
   ApiKeyRecord,
   AuditLogRecord,
+  AuthSessionRecord,
   CmsRepository,
   ContentEntryRecord,
   ContentEntryVersionRecord,
@@ -48,6 +49,11 @@ export class InMemoryCmsRepository implements CmsRepository {
   private readonly members = new Map<string, TenantMemberRecord>();
   private readonly roles = new Map<string, CustomRoleRecord>();
   private readonly logs: AuditLogRecord[] = [];
+  private readonly authSessions = new Map<string, AuthSessionRecord>();
+
+  seedAuthSession(record: AuthSessionRecord): void {
+    this.authSessions.set(record.token, clone(record));
+  }
 
   async createTenant(input: CreateTenantInput): Promise<TenantRecord> {
     for (const existing of this.tenants.values()) {
@@ -723,5 +729,10 @@ export class InMemoryCmsRepository implements CmsRepository {
     const start = filter?.offset ?? 0;
     const end = filter?.limit !== undefined ? start + filter.limit : undefined;
     return items.slice(start, end).map(clone);
+  }
+
+  async getAuthSessionByToken(token: string): Promise<AuthSessionRecord | null> {
+    const record = this.authSessions.get(token);
+    return record ? clone(record) : null;
   }
 }

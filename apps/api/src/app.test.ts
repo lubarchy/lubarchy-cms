@@ -3,7 +3,7 @@ import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { describe, expect, it } from "vitest";
-import { InMemoryCmsRepository } from "@lubarchy/core";
+import { InMemoryCmsRepository, signBetterAuthCookieValue } from "@lubarchy/core";
 import { definePlugin, z } from "@lubarchy/plugin-sdk";
 import { ApiKeysController } from "./api-keys/api-keys.controller.js";
 import { AuditController } from "./audit/audit.controller.js";
@@ -18,6 +18,7 @@ import { MediaController } from "./media/media.controller.js";
 import { PluginsController } from "./plugins/plugins.controller.js";
 import { PluginsModule } from "./plugins/plugins.module.js";
 import { TenantPluginsController } from "./plugins/tenant-plugins.controller.js";
+import { getPreviewSecret } from "./preview/preview-secret.js";
 import { PreviewController } from "./preview/preview.controller.js";
 import { RbacController } from "./rbac/rbac.controller.js";
 import { SchedulerController } from "./scheduler/scheduler.controller.js";
@@ -43,10 +44,37 @@ describe("NestJS + Fastify API full Phase 1 & Phase 2 lifecycle", () => {
       },
     });
 
+    const repo = new InMemoryCmsRepository();
+    const secret = getPreviewSecret();
+    repo.seedAuthSession({
+      sessionId: "sess-admin",
+      token: "tok-admin",
+      userId: "user-admin",
+      email: "admin@lubarchy.test",
+      name: "Admin",
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
+    repo.seedAuthSession({
+      sessionId: "sess-viewer",
+      token: "tok-viewer",
+      userId: "user-viewer",
+      email: "viewer@lubarchy.test",
+      name: "Viewer",
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
+    repo.seedAuthSession({
+      sessionId: "sess-expired",
+      token: "tok-expired",
+      userId: "user-admin",
+      email: "admin@lubarchy.test",
+      name: "Admin",
+      expiresAt: new Date(Date.now() - 60_000),
+    });
+
     @Module({
       imports: [
         PluginsModule.register([samplePlugin]),
-        CmsModule.register({ repository: new InMemoryCmsRepository() }),
+        CmsModule.register({ repository: repo }),
       ],
       controllers: [
         HealthController,
@@ -518,6 +546,40 @@ describe("NestJS + Fastify API full Phase 1 & Phase 2 lifecycle", () => {
       });
       expect(deliveriesRes.statusCode).toBe(200);
       expect(Array.isArray(deliveriesRes.json().deliveries)).toBe(true);
+
+      // Better Auth signed session cookie authentication over Fastify
+      const adminCookie = `better-auth.session_token=${signBetterAuthCookieValue("tok-admin", secret)}`;
+      const viewerCookie = `better-auth.session_token=${signBetterAuthCookieValue("tok-viewer", secret)}`;
+      const expiredCookie = `better-auth.session_token=${signBetterAuthCookieValue("tok-expired", secret)}`;
+
+      const cookieAdminAudit = await app.inject({
+        method: "GET",
+        url: "/api/v1/tenants/acme/audit-logs",
+        headers: { cookie: adminCookie },
+      });
+      expect(cookieAdminAudit.statusCode).toBe(200);
+
+      const cookieViewerWrite = await app.inject({
+        method: "POST",
+        url: "/api/v1/tenants/acme/content/articles",
+        headers: { cookie: viewerCookie },
+        payload: { locale: "ar", status: "draft", data: { title: "Denied via Cookie" } },
+      });
+      expect(cookieViewerWrite.statusCode).toBe(403);
+
+      const tamperedCookieRes = await app.inject({
+        method: "GET",
+        url: "/api/v1/tenants/acme/audit-logs",
+        headers: { cookie: `${adminCookie}x` },
+      });
+      expect(tamperedCookieRes.statusCode).toBe(401);
+
+      const expiredCookieRes = await app.inject({
+        method: "GET",
+        url: "/api/v1/tenants/acme/audit-logs",
+        headers: { cookie: expiredCookie },
+      });
+      expect(expiredCookieRes.statusCode).toBe(401);
 
       // Disable plugin for acme -> hook no longer auto-fills required seo field
       const disableRes = await app.inject({

@@ -11,10 +11,17 @@ import {
   type CmsService,
   type RbacActor,
   type RbacService,
+  type SessionService,
   type TenantRecord,
 } from "@lubarchy/core";
 import type { FastifyRequest } from "fastify";
-import { API_KEY_SERVICE, CMS_SERVICE, RBAC_SERVICE } from "../cms/cms.module.js";
+import {
+  API_KEY_SERVICE,
+  CMS_SERVICE,
+  RBAC_SERVICE,
+  SESSION_SERVICE,
+} from "../cms/cms.module.js";
+import { getPreviewSecret } from "../preview/preview-secret.js";
 import { REQUIRED_PERMISSION } from "./require-permission.decorator.js";
 
 export type AuthenticatedRequest = FastifyRequest & {
@@ -41,6 +48,7 @@ export class TenantAuthGuard implements CanActivate {
     @Inject(CMS_SERVICE) private readonly cms: CmsService,
     @Inject(API_KEY_SERVICE) private readonly apiKeys: ApiKeyService,
     @Inject(RBAC_SERVICE) private readonly rbac: RbacService,
+    @Inject(SESSION_SERVICE) private readonly sessions: SessionService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -61,7 +69,13 @@ export class TenantAuthGuard implements CanActivate {
     const contentTypeSlug = params.contentTypeSlug ?? params.slug;
     const query = (req.query ?? {}) as Record<string, unknown>;
     const locale = typeof query.locale === "string" ? query.locale : undefined;
+    const customRoleHeader = req.headers["x-custom-role"];
+    const customRoleSlug =
+      typeof customRoleHeader === "string" && customRoleHeader.trim().length > 0
+        ? customRoleHeader.trim()
+        : undefined;
 
+    // 1. Scoped API key
     const rawApiKey = extractApiKey(req);
     if (rawApiKey) {
       const apiKey = await this.apiKeys.authenticateKey(
@@ -74,16 +88,16 @@ export class TenantAuthGuard implements CanActivate {
       return true;
     }
 
-    const userIdHeader = req.headers["x-user-id"];
-    if (typeof userIdHeader === "string" && userIdHeader.trim().length > 0) {
-      const customRoleHeader = req.headers["x-custom-role"];
+    // 2. Signed Better Auth session cookie verified against DB session table
+    const session = await this.sessions.verifySessionCookie(
+      req.headers.cookie,
+      getPreviewSecret(),
+    );
+    if (session) {
       const actor: RbacActor = {
         type: "user",
-        id: userIdHeader.trim(),
-        customRoleSlug:
-          typeof customRoleHeader === "string" && customRoleHeader.trim().length > 0
-            ? customRoleHeader.trim()
-            : undefined,
+        id: session.userId,
+        customRoleSlug,
       };
       await this.rbac.assertPermission(tenant.id, actor, {
         action: requiredAction,
@@ -94,11 +108,30 @@ export class TenantAuthGuard implements CanActivate {
       return true;
     }
 
+    // 3. Dev/test-only header shortcut (strictly disabled in production)
+    if (process.env.NODE_ENV !== "production") {
+      const userIdHeader = req.headers["x-user-id"];
+      if (typeof userIdHeader === "string" && userIdHeader.trim().length > 0) {
+        const actor: RbacActor = {
+          type: "user",
+          id: userIdHeader.trim(),
+          customRoleSlug,
+        };
+        await this.rbac.assertPermission(tenant.id, actor, {
+          action: requiredAction,
+          contentTypeSlug,
+          locale,
+        });
+        req.cmsActor = actor;
+        return true;
+      }
+    }
+
     if (process.env.NODE_ENV === "production" || process.env.RBAC_ENFORCE === "true") {
       throw new CoreUnauthorizedError("Authentication required");
     }
 
-    // shortcut: local dev/test without auth headers defaults to system actor; set RBAC_ENFORCE=true to require headers.
+    // shortcut: local dev/test without auth headers defaults to system actor; set RBAC_ENFORCE=true to require credentials.
     req.cmsActor = { type: "system", id: "local-dev" };
     return true;
   }

@@ -195,6 +195,7 @@ const API_BASE = `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"}/
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
+    credentials: "include",
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...init?.headers,
@@ -460,6 +461,7 @@ export const apiClient = {
     request<Record<string, unknown>>(`/tenants/${tenantSlug}/dx/openapi.json`),
   getGeneratedTypes: async (tenantSlug: string): Promise<string> => {
     const res = await fetch(`${API_BASE}/tenants/${tenantSlug}/dx/types.ts`, {
+      credentials: "include",
       cache: "no-store",
     });
     if (!res.ok) throw new Error(`Failed to fetch TypeScript types (${res.status})`);

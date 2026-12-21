@@ -22,6 +22,7 @@ import {
   type TenantRole,
   type WebhookDeliveryDto,
 } from "@/lib/api-client";
+import { authClient, type AuthUserDto } from "@/lib/auth-client";
 
 const BUILT_IN_TYPES = [
   "text",
@@ -185,6 +186,14 @@ export function CmsStudio() {
   const [newRoleName, setNewRoleName] = useState("");
   const [newRolePerms, setNewRolePerms] = useState("content:read, content:write");
 
+  // Better Auth session UI state
+  const [authUser, setAuthUser] = useState<AuthUserDto | null>(null);
+  const [showAuthPanel, setShowAuthPanel] = useState(false);
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [authName, setAuthName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+
   const availableFieldTypes = useMemo(() => {
     const custom = customFieldTypes.map((f) => ({ value: f.type, label: `${f.label} (plugin)` }));
     const builtIn = BUILT_IN_TYPES.map((type) => ({ value: type, label: type }));
@@ -268,6 +277,9 @@ export function CmsStudio() {
 
   useEffect(() => {
     void loadBootstrap();
+    void authClient.getSession().then((session) => {
+      if (session?.user) setAuthUser(session.user);
+    });
   }, [loadBootstrap]);
 
   useEffect(() => {
@@ -821,6 +833,38 @@ export function CmsStudio() {
     }
   }
 
+  async function handleAuthSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      const res =
+        authMode === "signin"
+          ? await authClient.signInEmail({ email: authEmail.trim(), password: authPassword })
+          : await authClient.signUpEmail({
+              name: authName.trim(),
+              email: authEmail.trim(),
+              password: authPassword,
+            });
+      setAuthUser(res.user);
+      setShowAuthPanel(false);
+      setAuthPassword("");
+      flashNotice(`مرحباً ${res.user.name}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "فشل تسجيل الدخول");
+    }
+  }
+
+  async function handleSignOut() {
+    setError(null);
+    try {
+      await authClient.signOut();
+      setAuthUser(null);
+      flashNotice("تم تسجيل الخروج");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "فشل تسجيل الخروج");
+    }
+  }
+
   function renderFieldInput(field: FieldSchemaConfig) {
     const value = entryValues[field.key];
     const commonClass =
@@ -969,8 +1013,92 @@ export function CmsStudio() {
             >
               + مساحة عمل جديدة
             </button>
+            {authUser ? (
+              <div className="flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1 text-xs">
+                <span className="text-zinc-200">{authUser.name}</span>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="text-rose-300 hover:text-rose-200"
+                >
+                  خروج
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowAuthPanel((v) => !v)}
+                className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-800"
+              >
+                تسجيل الدخول
+              </button>
+            )}
           </div>
         </div>
+
+        {showAuthPanel && !authUser && (
+          <form
+            onSubmit={handleAuthSubmit}
+            className="mx-auto flex max-w-7xl flex-wrap items-end gap-3 border-t border-zinc-800 px-6 py-3"
+          >
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setAuthMode("signin")}
+                className={`rounded px-2.5 py-1 ${
+                  authMode === "signin"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-zinc-800 text-zinc-300"
+                }`}
+              >
+                دخول
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode("signup")}
+                className={`rounded px-2.5 py-1 ${
+                  authMode === "signup"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-zinc-800 text-zinc-300"
+                }`}
+              >
+                حساب جديد
+              </button>
+            </div>
+            {authMode === "signup" && (
+              <input
+                type="text"
+                required
+                value={authName}
+                onChange={(e) => setAuthName(e.target.value)}
+                placeholder="الاسم"
+                className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-white"
+              />
+            )}
+            <input
+              type="email"
+              required
+              value={authEmail}
+              onChange={(e) => setAuthEmail(e.target.value)}
+              placeholder="email@example.com"
+              className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-white"
+            />
+            <input
+              type="password"
+              required
+              value={authPassword}
+              onChange={(e) => setAuthPassword(e.target.value)}
+              placeholder="كلمة المرور"
+              className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-white"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-zinc-100 px-4 py-1.5 text-sm font-medium text-zinc-900 hover:bg-white"
+            >
+              {authMode === "signin" ? "دخول" : "إنشاء حساب"}
+            </button>
+          </form>
+        )}
 
         {showNewTenant && (
           <form
