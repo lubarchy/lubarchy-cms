@@ -62,6 +62,7 @@ describe("NestJS + Fastify API full Phase 1 & Phase 2 lifecycle", () => {
       name: "Viewer",
       expiresAt: new Date(Date.now() + 3_600_000),
     });
+    repo.seedUser({ id: "user-author", name: "Author", email: "author@lubarchy.test" });
     repo.seedAuthSession({
       sessionId: "sess-expired",
       token: "tok-expired",
@@ -399,6 +400,23 @@ describe("NestJS + Fastify API full Phase 1 & Phase 2 lifecycle", () => {
       const deliveryRawKey = deliveryKeyRes.json().rawKey as string;
       expect("keyHash" in deliveryKeyRes.json().apiKey).toBe(false);
 
+      // An API key can write content; it is not a user, so created_by stays empty
+      const writerKeyRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/tenants/acme/api-keys",
+        payload: { name: "Importer", scopes: ["content:write"] },
+      });
+      expect(writerKeyRes.statusCode).toBe(201);
+      const writerRawKey = writerKeyRes.json().rawKey as string;
+      const keyEntryRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/tenants/acme/content/articles",
+        headers: { authorization: `Bearer ${writerRawKey}` },
+        payload: { locale: "ar", status: "draft", data: { title: "Imported" } },
+      });
+      expect(keyEntryRes.statusCode).toBe(201);
+      expect(keyEntryRes.json().entry.createdBy).toBeNull();
+
       // No key -> 401
       const noAuthRes = await app.inject({
         method: "GET",
@@ -455,21 +473,26 @@ describe("NestJS + Fastify API full Phase 1 & Phase 2 lifecycle", () => {
       expect(revokedDeliveryRes.statusCode).toBe(401);
 
       // Phase 5: Granular RBAC enforcement, custom roles, audit logs, and webhook deliveries
-      await app.inject({
+      for (const [userId, role] of [
+        ["user-viewer", "viewer"],
+        ["user-author", "author"],
+        ["user-admin", "admin"],
+      ] as const) {
+        const memberRes = await app.inject({
+          method: "PUT",
+          url: `/api/v1/tenants/acme/rbac/members/${userId}`,
+          payload: { role },
+        });
+        expect(memberRes.statusCode).toBe(200);
+      }
+
+      // A member must be an existing user: unknown ids get 404, not a database error
+      const ghostMemberRes = await app.inject({
         method: "PUT",
-        url: "/api/v1/tenants/acme/rbac/members/user-viewer",
+        url: "/api/v1/tenants/acme/rbac/members/ghost-user",
         payload: { role: "viewer" },
       });
-      await app.inject({
-        method: "PUT",
-        url: "/api/v1/tenants/acme/rbac/members/user-author",
-        payload: { role: "author" },
-      });
-      await app.inject({
-        method: "PUT",
-        url: "/api/v1/tenants/acme/rbac/members/user-admin",
-        payload: { role: "admin" },
-      });
+      expect(ghostMemberRes.statusCode).toBe(404);
 
       // Viewer can read entries but cannot create or delete
       const viewerRead = await app.inject({

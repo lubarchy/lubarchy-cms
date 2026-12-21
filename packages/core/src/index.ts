@@ -20,6 +20,7 @@ export * from "./dx/types-generator.js";
 export * from "./repositories/cms-repository.js";
 export * from "./repositories/drizzle-cms-repository.js";
 export * from "./repositories/in-memory-cms-repository.js";
+export * from "./services/attribution.js";
 export * from "./services/cms-service.js";
 export * from "./services/media-service.js";
 export * from "./services/api-key-service.js";

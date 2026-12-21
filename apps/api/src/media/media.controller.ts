@@ -149,7 +149,7 @@ export class MediaController {
     const { actorId, actorType } = getActorInfo(req);
     const result = await this.media.requestUpload(
       tenant.id,
-      { ...body, actorId },
+      { ...body, actorId, actorType },
       getS3Config(),
     );
     await this.audit.record(tenant.id, {

@@ -50,9 +50,33 @@ export class InMemoryCmsRepository implements CmsRepository {
   private readonly roles = new Map<string, CustomRoleRecord>();
   private readonly logs: AuditLogRecord[] = [];
   private readonly authSessions = new Map<string, AuthSessionRecord>();
+  private readonly users = new Map<string, { id: string; name: string; email: string }>();
+
+  /** Test helper: registers a Better Auth user so it can be referenced like in Postgres. */
+  seedUser(record: { id: string; name: string; email: string }): void {
+    this.users.set(record.id, clone(record));
+  }
 
   seedAuthSession(record: AuthSessionRecord): void {
+    this.seedUser({ id: record.userId, name: record.name, email: record.email });
     this.authSessions.set(record.token, clone(record));
+  }
+
+  /**
+   * Mirrors the Postgres foreign keys to "user"."id" (created_by, updated_by,
+   * uploaded_by, tenant_members.user_id) so in-memory tests fail the same way.
+   */
+  private assertUserReference(column: string, userId: string | null | undefined): void {
+    if (userId == null) return;
+    if (!this.users.has(userId)) {
+      throw new Error(
+        `Foreign key violation: ${column} references user "${userId}", which does not exist`,
+      );
+    }
+  }
+
+  async userExists(userId: string): Promise<boolean> {
+    return this.users.has(userId);
   }
 
   async createTenant(input: CreateTenantInput): Promise<TenantRecord> {
@@ -187,6 +211,7 @@ export class InMemoryCmsRepository implements CmsRepository {
   }
 
   async createEntry(tenantId: string, input: CreateEntryInput): Promise<ContentEntryRecord> {
+    this.assertUserReference("content_entries.created_by", input.createdBy);
     const translationGroupId = input.translationGroupId ?? randomUUID();
 
     for (const existing of this.entries.values()) {
@@ -289,6 +314,7 @@ export class InMemoryCmsRepository implements CmsRepository {
     entryId: string,
     patch: UpdateEntryInput,
   ): Promise<ContentEntryRecord | null> {
+    this.assertUserReference("content_entries.updated_by", patch.updatedBy);
     const record = this.entries.get(entryId);
     if (!record || record.tenantId !== tenantId || record.contentTypeId !== contentTypeId) {
       return null;
@@ -326,6 +352,7 @@ export class InMemoryCmsRepository implements CmsRepository {
     tenantId: string,
     input: CreateEntryVersionInput,
   ): Promise<ContentEntryVersionRecord> {
+    this.assertUserReference("content_entry_versions.created_by", input.createdBy);
     for (const existing of this.versions.values()) {
       if (
         existing.tenantId === tenantId &&
@@ -456,6 +483,7 @@ export class InMemoryCmsRepository implements CmsRepository {
     tenantId: string,
     input: CreateMediaAssetInput,
   ): Promise<MediaAssetRecord> {
+    this.assertUserReference("media_assets.uploaded_by", input.uploadedBy);
     for (const existing of this.mediaAssets.values()) {
       if (existing.tenantId === tenantId && existing.storageKey === input.storageKey) {
         throw new CoreConflictError(
@@ -626,6 +654,7 @@ export class InMemoryCmsRepository implements CmsRepository {
     userId: string,
     role: TenantRole,
   ): Promise<TenantMemberRecord> {
+    this.assertUserReference("tenant_members.user_id", userId);
     const key = `${tenantId}:${userId}`;
     const existing = this.members.get(key);
     const record: TenantMemberRecord = {

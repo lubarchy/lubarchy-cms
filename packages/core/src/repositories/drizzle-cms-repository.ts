@@ -641,6 +641,15 @@ export class DrizzleCmsRepository implements CmsRepository {
     return deleted.length > 0;
   }
 
+  async userExists(userId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    return row !== undefined;
+  }
+
   async upsertTenantMember(
     tenantId: string,
     userId: string,

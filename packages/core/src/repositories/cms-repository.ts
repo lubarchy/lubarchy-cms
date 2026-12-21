@@ -362,6 +362,9 @@ export interface CmsRepository {
   touchApiKeyLastUsed(apiKeyId: string, at: Date): Promise<void>;
   deleteApiKey(tenantId: string, apiKeyId: string): Promise<boolean>;
 
+  /** True when a Better Auth user row with this id exists. */
+  userExists(userId: string): Promise<boolean>;
+
   upsertTenantMember(
     tenantId: string,
     userId: string,

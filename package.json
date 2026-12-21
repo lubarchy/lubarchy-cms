@@ -9,6 +9,7 @@
     "build": "pnpm --filter @lubarchy/plugin-sdk build && pnpm --filter @lubarchy/core build && pnpm --filter @lubarchy/api build && pnpm --filter @lubarchy/cms build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
+    "test:pg": "vitest run packages/core/src/repositories/drizzle-cms-repository.pg.test.ts",
     "test:watch": "vitest",
     "db:generate": "pnpm --filter @lubarchy/core db:generate",
     "db:migrate": "pnpm --filter @lubarchy/core db:migrate",

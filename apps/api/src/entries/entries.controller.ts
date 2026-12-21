@@ -121,7 +121,11 @@ export class EntriesController {
       });
     }
 
-    const entry = await this.cms.createEntry(tenant.id, contentTypeSlug, { ...body, actorId });
+    const entry = await this.cms.createEntry(tenant.id, contentTypeSlug, {
+      ...body,
+      actorId,
+      actorType,
+    });
     await this.audit.record(tenant.id, {
       actorId,
       actorType,
@@ -168,6 +172,7 @@ export class EntriesController {
     const entry = await this.cms.updateEntry(tenant.id, contentTypeSlug, entryId, {
       ...body,
       actorId,
+      actorType,
     });
     await this.audit.record(tenant.id, {
       actorId,
@@ -248,6 +253,7 @@ export class EntriesController {
       entryId,
       version,
       actorId,
+      actorType,
     );
     await this.audit.record(tenant.id, {
       actorId,

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { MediaFocalPoint } from "../db/schema/media.js";
 import { CoreConflictError, CoreNotFoundError, CoreValidationError } from "../errors.js";
+import { attributedUserId } from "./attribution.js";
 import {
   buildTenantStorageKey,
   presignS3Url,
@@ -8,6 +9,7 @@ import {
   type S3PresignConfig,
 } from "../media/s3-presigner.js";
 import type {
+  AuditActorType,
   CmsRepository,
   ListMediaAssetsFilter,
   MediaAssetRecord,
@@ -126,6 +128,7 @@ export class MediaService {
       altText?: string | null;
       tags?: string[];
       actorId?: string | null;
+      actorType?: AuditActorType;
     },
     s3Config: S3PresignConfig,
   ): Promise<{ asset: MediaAssetRecord; upload: PresignedUrlResult }> {
@@ -170,7 +173,7 @@ export class MediaService {
       altText: input.altText?.trim() || null,
       tags: normalizeTags(input.tags),
       status: "pending",
-      uploadedBy: input.actorId ?? null,
+      uploadedBy: attributedUserId(input.actorId, input.actorType),
     });
 
     const upload = presignS3Url({

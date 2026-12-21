@@ -38,6 +38,9 @@ export class RbacService {
     if (!TENANT_ROLES.includes(role)) {
       throw new CoreValidationError(`Invalid role "${String(role)}"`);
     }
+    if (!(await this.repo.userExists(trimmedUserId))) {
+      throw new CoreNotFoundError(`User "${trimmedUserId}" not found`);
+    }
     return this.repo.upsertTenantMember(tenantId, trimmedUserId, role);
   }
 

@@ -4,6 +4,7 @@ import { CoreConflictError, CoreNotFoundError, CoreValidationError } from "../er
 import type { PluginHost } from "../plugins/host.js";
 import { signPreviewToken, verifyPreviewToken } from "../preview/preview-token.js";
 import type {
+  AuditActorType,
   CmsRepository,
   ContentEntryRecord,
   ContentEntryVersionRecord,
@@ -17,6 +18,7 @@ import type {
 import { compileEntryDataSchema, validateContentTypeFields } from "../schema-engine/compiler.js";
 import { diffEntryData, type FieldDiffEntry } from "../versioning/diff.js";
 import { assertValidWorkflowTransition } from "../workflow/state-machine.js";
+import { attributedUserId } from "./attribution.js";
 
 const SlugSchema = z
   .string()
@@ -238,6 +240,7 @@ export class CmsService {
       note?: string;
       data: Record<string, unknown>;
       actorId?: string | null;
+      actorType?: AuditActorType;
     },
   ): Promise<ContentEntryRecord> {
     const tenant = await this.requireTenantById(tenantId);
@@ -298,7 +301,7 @@ export class CmsService {
       scheduledAt,
       data: parsedData.data,
       publishedAt: status === "published" ? new Date() : null,
-      createdBy: actorId,
+      createdBy: attributedUserId(actorId, input.actorType),
     });
 
     await this.repo.createEntryVersion(tenantId, {
@@ -308,7 +311,7 @@ export class CmsService {
       locale: entry.locale,
       data: entry.data,
       note: input.note ?? "Initial version",
-      createdBy: actorId,
+      createdBy: attributedUserId(actorId, input.actorType),
     });
 
     await this.pluginHost.runHook(
@@ -422,6 +425,7 @@ export class CmsService {
       note?: string;
       data?: Record<string, unknown>;
       actorId?: string | null;
+      actorType?: AuditActorType;
     },
   ): Promise<ContentEntryRecord> {
     const tenant = await this.requireTenantById(tenantId);
@@ -501,7 +505,7 @@ export class CmsService {
       data: transformed,
       version: existing.version + 1,
       publishedAt,
-      updatedBy: actorId,
+      updatedBy: attributedUserId(actorId, input.actorType),
     });
     if (!updated) {
       throw new CoreNotFoundError(`Entry "${entryId}" not found in "${contentTypeSlug}"`);
@@ -514,7 +518,7 @@ export class CmsService {
       locale: updated.locale,
       data: updated.data,
       note: input.note ?? null,
-      createdBy: actorId,
+      createdBy: attributedUserId(actorId, input.actorType),
     });
 
     await this.pluginHost.runHook(
@@ -625,6 +629,7 @@ export class CmsService {
     entryId: string,
     targetVersion: number,
     actorId?: string | null,
+    actorType?: AuditActorType,
   ): Promise<ContentEntryRecord> {
     await this.getEntry(tenantId, contentTypeSlug, entryId);
     const snapshot = await this.repo.getEntryVersion(tenantId, entryId, targetVersion);
@@ -635,6 +640,7 @@ export class CmsService {
       data: snapshot.data,
       note: `Rollback to v${targetVersion}`,
       actorId,
+      actorType,
     });
   }
 

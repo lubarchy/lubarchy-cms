@@ -33,6 +33,8 @@ describe("rbac & RbacService", () => {
     const rbac = new RbacService(repo, host);
 
     const tenant = await cms.createTenant({ slug: "corp", name: "Corp" });
+    repo.seedUser({ id: "viewer-1", name: "Viewer", email: "viewer-1@lubarchy.test" });
+    repo.seedUser({ id: "author-1", name: "Author", email: "author-1@lubarchy.test" });
     await rbac.assignMemberRole(tenant.id, "viewer-1", "viewer");
     await rbac.assignMemberRole(tenant.id, "author-1", "author");
     await rbac.createCustomRole(tenant.id, {

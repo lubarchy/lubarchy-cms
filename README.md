@@ -43,6 +43,15 @@ pnpm dev:cms
 
 > Without `DATABASE_URL` in non-production environments, `apps/api` falls back to `InMemoryCmsRepository` for quick local exploration and testing.
 
+## Testing
+
+```bash
+pnpm test        # unit and API tests (in-memory repository)
+TEST_DATABASE_URL="postgres://lubarchy:lubarchy_dev@localhost:5432/lubarchy_cms_test" pnpm test:pg
+```
+
+`pnpm test:pg` runs the migrations and the repository tests against a real Postgres. It empties every table in that database before each test, so point it at a throwaway database, never at real data. Without `TEST_DATABASE_URL` those tests are skipped.
+
 ## Authoring a Plugin
 
 ```ts
