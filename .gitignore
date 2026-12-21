@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+apps/cms/.next/
+apps/cms/out/
+apps/cms/next-env.d.ts
+
+# Env & secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# Build & test artifacts
+dist/
+coverage/
+*.tsbuildinfo
+
+# OS & editor
+.DS_Store
+*.log

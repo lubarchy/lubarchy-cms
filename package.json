@@ -1,0 +1,22 @@
+{
+  "name": "lubarchy-cms",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.24.0",
+  "scripts": {
+    "dev:api": "pnpm --filter @lubarchy/api dev",
+    "dev:cms": "pnpm --filter @lubarchy/cms dev",
+    "build": "pnpm --filter @lubarchy/plugin-sdk build && pnpm --filter @lubarchy/core build && pnpm --filter @lubarchy/api build && pnpm --filter @lubarchy/cms build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "pnpm --filter @lubarchy/core db:generate",
+    "db:migrate": "pnpm --filter @lubarchy/core db:migrate",
+    "db:push": "pnpm --filter @lubarchy/core db:push"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4"
+  }
+}
