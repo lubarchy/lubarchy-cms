@@ -14,7 +14,7 @@ async function signUpViaUi(
   await authForm.getByPlaceholder("كلمة المرور").fill(user.password);
   await authForm.getByRole("button", { name: "إنشاء حساب" }).click();
 
-  await expect(page.getByText(user.name)).toBeVisible();
+  await expect(page.locator("header").getByText(user.name, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
   await expect(page.getByText("تعذّر الاتصال بخادم API")).toHaveCount(0);
 }
@@ -38,7 +38,7 @@ test("full studio workflow: tenant, content type, entries, workflow, versions, p
     await signUpViaUi(page, authUser);
     // Confirm Better Auth session cookie persists across full reload.
     await page.reload();
-    await expect(page.getByText(authUser.name)).toBeVisible();
+    await expect(page.locator("header").getByText(authUser.name, { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "خروج" })).toBeVisible();
   } else {
     await expect(page.getByText("تعذّر الاتصال بخادم API")).toHaveCount(0);
@@ -154,11 +154,12 @@ test("full studio workflow: tenant, content type, entries, workflow, versions, p
 
     await page.getByRole("button", { name: "تسجيل الدخول" }).click();
     const loginForm = page.locator("form").filter({ hasText: "حساب جديد" });
+    await loginForm.getByRole("button", { name: "دخول" }).first().click();
     await loginForm.getByPlaceholder("email@example.com").fill(authUser.email);
     await loginForm.getByPlaceholder("كلمة المرور").fill(authUser.password);
     await loginForm.locator('button[type="submit"]').click();
 
-    await expect(page.getByText(authUser.name)).toBeVisible();
+    await expect(page.locator("header").getByText(authUser.name, { exact: true })).toBeVisible();
     await expect(page.getByLabel("اختر مساحة العمل")).toHaveValue(tenantSlug);
   }
 });

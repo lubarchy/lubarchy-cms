@@ -860,6 +860,7 @@ export function CmsStudio() {
     try {
       await authClient.signOut();
       setAuthUser(null);
+      setAuthMode("signin");
       setTenants([]);
       setActiveTenantSlug("");
       setContentTypes([]);
