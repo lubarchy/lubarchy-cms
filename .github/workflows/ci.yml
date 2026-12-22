@@ -25,11 +25,11 @@ jobs:
           --health-retries 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: pnpm/action-setup@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
@@ -75,11 +75,51 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
+    env:
+      POSTGRES_USER: lubarchy
+      POSTGRES_PASSWORD: lubarchy_ci_password
+      POSTGRES_DB: lubarchy_cms
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin
+      BETTER_AUTH_SECRET: ci-test-better-auth-secret-minimum-32-chars
+      SCHEDULER_SECRET: ci-test-scheduler-secret-minimum-32-chars
+      ADMIN_ORIGIN: http://localhost:3000
+      API_PUBLIC_URL: http://localhost:4000
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Build API production image
-        run: docker build -f apps/api/Dockerfile -t lubarchy-cms-api:ci .
+      - name: Build and start production Compose stack
+        run: docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 180
 
-      - name: Build CMS production image
-        run: docker build -f apps/cms/Dockerfile -t lubarchy-cms-web:ci .
+      - name: Production runtime smoke test
+        run: |
+          set -euo pipefail
+          curl -sf http://localhost:4000/api/v1/health | grep -q '"ok"'
+          curl -sf http://localhost:3000/api/health | grep -q '"ok"'
+          curl -sf http://localhost:3000/ | grep -q 'Lubarchy CMS'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/api/v1/tenants)
+          test "$code" = "401"
+          curl -sf -c /tmp/ci-cookies.txt \
+            -H 'Content-Type: application/json' \
+            -H 'Origin: http://localhost:3000' \
+            -d '{"name":"CI Admin","email":"ci@lubarchy.test","password":"TestPassword123!"}' \
+            http://localhost:3000/api/auth/sign-up/email > /dev/null
+          create_code=$(curl -s -o /tmp/create-tenant.json -w '%{http_code}' \
+            -b /tmp/ci-cookies.txt \
+            -H 'Content-Type: application/json' \
+            -d '{"slug":"smoke","name":"Smoke Workspace"}' \
+            http://localhost:4000/api/v1/tenants)
+          test "$create_code" = "201"
+          curl -sf -b /tmp/ci-cookies.txt http://localhost:4000/api/v1/tenants | grep -q '"slug":"smoke"'
+
+      - name: Dump Compose logs on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.prod.yml ps -a
+          docker compose -f docker-compose.prod.yml logs --tail=120
+
+      - name: Tear down production Compose stack
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down -v
