@@ -848,6 +848,7 @@ export function CmsStudio() {
       setAuthUser(res.user);
       setShowAuthPanel(false);
       setAuthPassword("");
+      await loadBootstrap();
       flashNotice(`مرحباً ${res.user.name}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "فشل تسجيل الدخول");
@@ -859,6 +860,16 @@ export function CmsStudio() {
     try {
       await authClient.signOut();
       setAuthUser(null);
+      setTenants([]);
+      setActiveTenantSlug("");
+      setContentTypes([]);
+      setSelectedTypeSlug("");
+      setEntries([]);
+      setTenantPlugins([]);
+      setMediaFolders([]);
+      setMediaAssets([]);
+      setApiKeys([]);
+      setCreatedRawKey(null);
       flashNotice("تم تسجيل الخروج");
     } catch (err) {
       setError(err instanceof Error ? err.message : "فشل تسجيل الخروج");

@@ -114,6 +114,24 @@ jobs:
           test "$create_code" = "201"
           curl -sf -b /tmp/ci-cookies.txt http://localhost:4000/api/v1/tenants | grep -q '"slug":"smoke"'
 
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install Playwright test runner and Chromium
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Run Playwright browser E2E suite against production Compose stack
+        env:
+          E2E_EXTERNAL_SERVER: "1"
+          E2E_REQUIRE_AUTH: "1"
+        run: pnpm test:e2e
+
       - name: Dump Compose logs on failure
         if: failure()
         run: |

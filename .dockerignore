@@ -8,5 +8,7 @@ apps/cms/.next
 .env.*
 !.env.example
 coverage
+playwright-report
+test-results
 *.log
 *.tsbuildinfo

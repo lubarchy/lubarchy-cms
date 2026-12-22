@@ -11,12 +11,14 @@
     "test": "vitest run",
     "test:pg": "vitest run packages/core/src/repositories/drizzle-cms-repository.pg.test.ts",
     "test:s3": "vitest run packages/core/src/media/s3-presigner.s3.test.ts",
+    "test:e2e": "playwright test",
     "test:watch": "vitest",
     "db:generate": "pnpm --filter @lubarchy/core db:generate",
     "db:migrate": "pnpm --filter @lubarchy/core db:migrate",
     "db:push": "pnpm --filter @lubarchy/core db:push"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.15.0",
     "typescript": "^5.8.3",
     "vitest": "^3.1.4"
