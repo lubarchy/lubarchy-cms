@@ -1,4 +1,4 @@
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 
 RUN npm install -g pnpm@12.24.0
@@ -20,7 +20,7 @@ RUN pnpm --filter @lubarchy/plugin-sdk build \
   && pnpm --filter @lubarchy/api build \
   && pnpm prune --prod
 
-FROM node:22-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
