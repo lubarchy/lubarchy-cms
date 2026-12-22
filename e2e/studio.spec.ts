@@ -54,6 +54,7 @@ test("full studio workflow: tenant, content type, entries, workflow, versions, p
   const workspaceSelect = page.getByLabel("اختر مساحة العمل");
   await expect(workspaceSelect).toBeVisible();
   await expect(workspaceSelect).toHaveValue(tenantSlug);
+  await expect(page).toHaveURL(new RegExp(`/t/${tenantSlug}/builder$`));
   await expect(page.getByRole("heading", { name: "إنشاء نوع محتوى جديد" })).toBeVisible();
 
   // Content Type Builder
@@ -76,7 +77,8 @@ test("full studio workflow: tenant, content type, entries, workflow, versions, p
   await builderForm.getByRole("button", { name: "حفظ نوع المحتوى" }).click();
 
   const aside = page.locator("aside");
-  await expect(aside.getByRole("button", { name: /المقالات/ })).toBeVisible();
+  await expect(aside.getByRole("link", { name: /المقالات/ })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/t/${tenantSlug}/content/articles$`));
   const entryForm = page.locator("form").filter({ hasText: "إضافة سجل" });
   await expect(entryForm).toBeVisible();
 
@@ -116,20 +118,23 @@ test("full studio workflow: tenant, content type, entries, workflow, versions, p
   await previewPage.close();
 
   // Media Library
-  await aside.getByRole("button", { name: /مكتبة الوسائط \(Media\)/ }).click();
+  await aside.getByRole("link", { name: /مكتبة الوسائط \(Media\)/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/t/${tenantSlug}/media$`));
   const folderForm = page.locator("form").filter({ hasText: "+ مجلد" });
   await folderForm.getByPlaceholder("اسم مجلد جديد").fill("banners");
   await folderForm.getByRole("button", { name: "+ مجلد" }).click();
   await expect(page.getByRole("button", { name: "/banners" })).toBeVisible();
 
   // Plugins
-  await aside.getByRole("button", { name: /الإضافات \(Plugins\)/ }).click();
+  await aside.getByRole("link", { name: /الإضافات \(Plugins\)/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/t/${tenantSlug}/plugins$`));
   await expect(page.getByText("SEO Suite")).toBeVisible();
   await expect(page.getByText("Page & Block Builder")).toBeVisible();
   await expect(page.getByText("Webhooks Dispatcher")).toBeVisible();
 
   // DX (API Keys + OpenAPI + TS Types)
-  await aside.getByRole("button", { name: /المطورين وAPI \(DX\)/ }).click();
+  await aside.getByRole("link", { name: /المطورين وAPI \(DX\)/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/t/${tenantSlug}/dx$`));
   const apiKeyForm = page.locator("form").filter({ hasText: "إنشاء مفتاح" });
   await apiKeyForm.getByPlaceholder("موقع الويب الرئيسي").fill("E2E Delivery Key");
   await apiKeyForm.getByRole("button", { name: "إنشاء مفتاح" }).click();
@@ -140,11 +145,17 @@ test("full studio workflow: tenant, content type, entries, workflow, versions, p
   await page.getByRole("button", { name: "TypeScript Types" }).click();
   await expect(dxPre).toContainText("interface ArticlesFields");
 
-  // Governance (RBAC & Audit)
-  await aside.getByRole("button", { name: /الأمان والتدقيق \(RBAC & Audit\)/ }).click();
+  // Governance (RBAC & Audit) + deep-link reload check
+  await aside.getByRole("link", { name: /الأمان والتدقيق \(RBAC & Audit\)/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/t/${tenantSlug}/governance$`));
   await expect(page.getByRole("heading", { name: "الأعضاء والأدوار (RBAC)" })).toBeVisible();
   await expect(page.getByText("tenant.created")).toBeVisible();
   await expect(page.getByText("content_type.created")).toBeVisible();
+
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(`/t/${tenantSlug}/governance$`));
+  await expect(page.getByRole("heading", { name: "الأعضاء والأدوار (RBAC)" })).toBeVisible();
+  await expect(page.getByText("tenant.created")).toBeVisible();
 
   // Sign-out & Sign-in persistence (production / auth-enabled runs)
   if (requireAuth) {

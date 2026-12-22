@@ -1,5 +1,10 @@
-import { CmsStudio } from "@/components/cms-studio";
+import { StudioHome } from "@/components/studio/studio-home";
+import { StudioShell } from "@/components/studio/studio-shell";
 
 export default function HomePage() {
-  return <CmsStudio />;
+  return (
+    <StudioShell>
+      <StudioHome />
+    </StudioShell>
+  );
 }
