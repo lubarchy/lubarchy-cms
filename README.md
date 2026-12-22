@@ -50,9 +50,22 @@ pnpm dev:cms
 ```bash
 pnpm test        # unit and API tests (in-memory repository)
 TEST_DATABASE_URL="postgres://lubarchy:lubarchy_dev@localhost:5432/lubarchy_cms_test" pnpm test:pg
+TEST_S3_ENDPOINT="http://127.0.0.1:9000" pnpm test:s3
 ```
 
-`pnpm test:pg` runs the migrations and the repository tests against a real Postgres. It empties every table in that database before each test, so point it at a throwaway database, never at real data. Without `TEST_DATABASE_URL` those tests are skipped.
+`pnpm test:pg` runs the migrations and the repository tests against a real Postgres. It empties every table in that database before each test, so point it at a throwaway database, never at real data. Without `TEST_DATABASE_URL` those tests are skipped. `pnpm test:s3` verifies AWS SigV4 presigned `PUT`/`GET` round-trips against a live S3-compatible server (e.g. MinIO) and skips when `TEST_S3_ENDPOINT` is unset.
+
+## Self-Hosting with Docker
+
+```bash
+cp .env.example .env
+# Fill in strong values for POSTGRES_PASSWORD, BETTER_AUTH_SECRET,
+# SCHEDULER_SECRET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY.
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+- `apps/api/Dockerfile` runs `node packages/core/dist/db/migrate.js` automatically before starting the NestJS + Fastify server on port `4000` with `NODE_ENV=production` and `RBAC_ENFORCE=true`.
+- `apps/cms/Dockerfile` builds Next.js in `standalone` mode and serves the Admin Studio on port `3000`.
 
 ## Authoring a Plugin
 

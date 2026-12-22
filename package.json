@@ -10,6 +10,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:pg": "vitest run packages/core/src/repositories/drizzle-cms-repository.pg.test.ts",
+    "test:s3": "vitest run packages/core/src/media/s3-presigner.s3.test.ts",
     "test:watch": "vitest",
     "db:generate": "pnpm --filter @lubarchy/core db:generate",
     "db:migrate": "pnpm --filter @lubarchy/core db:migrate",
